@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored strictly under the owner's UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "SwarmRunDoc": {
+      "title": "SwarmRunDoc",
+      "description": "Top-level metadata for a saved Stateful Swarm run.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "goal": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "repoHint": { "type": "string", "maxLength": 160 },
+        "activeCheckpointId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "checkpointCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "goal", "repoHint", "activeCheckpointId", "checkpointCount", "createdAt", "updatedAt"]
+    },
+    "CheckpointDoc": {
+      "title": "CheckpointDoc",
+      "description": "Single versioned agent turn inside a SwarmRun subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "runId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["Planner", "Architect", "Critic", "Codex", "Synthesizer"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "directive": { "type": "string", "maxLength": 2000 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "output": { "type": "string", "maxLength": 20000 },
+        "stateSnapshot": { "type": "object" },
+        "patch": { "type": "object" },
+        "durationMs": { "type": "integer" },
+        "contextStrategy": { "type": "string", "enum": ["snapshot", "replay"] },
+        "source": { "type": "string", "enum": ["seed", "live"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "runId", "branch", "role", "title", "directive", "summary", "output", "stateSnapshot", "patch", "durationMs", "contextStrategy", "source", "createdAt"]
+    },
+    "SavedIdea": {
+      "title": "SavedIdea",
+      "description": "Generated open-source project idea optimized for Irys and stateful swarms.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "pitch": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "irysAngle": { "type": "string", "maxLength": 1000 },
+        "swarmTopology": { "type": "string", "maxLength": 1000 },
+        "difficulty": { "type": "string", "enum": ["Weekend", "Focused", "Ambitious"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "pitch", "irysAngle", "swarmTopology", "difficulty", "createdAt"]
+    },
+    "DecisionRecord": {
+      "title": "DecisionRecord",
+      "description": "Gemini Decisions API calibrated evaluation record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "preset": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "inputPreview": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "verdict": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "confidence": { "type": "number" },
+        "results": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "preset", "inputPreview", "verdict", "confidence", "results", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Context-aware Gemini assistant message belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "runId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "text", "createdAt"]
+    },
+    "SubmissionConfigDoc": {
+      "title": "SubmissionConfigDoc",
+      "description": "Per-user README and hackathon launch checklist state.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "maxLength": 120 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "repoUrl": { "type": "string", "maxLength": 512 },
+        "walkthroughUrl": { "type": "string", "maxLength": 512 },
+        "liveUrl": { "type": "string", "maxLength": 512 },
+        "tagline": { "type": "string", "maxLength": 500 },
+        "irysNote": { "type": "string", "maxLength": 2000 },
+        "checklist": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectName", "authorName", "repoUrl", "walkthroughUrl", "liveUrl", "tagline", "irysNote", "checklist", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile readable and writable only by the authenticated owner."
+    },
+    "/runs/{runId}": {
+      "schema": { "$ref": "#/entities/SwarmRunDoc" },
+      "description": "User-owned Stateful Swarm run metadata."
+    },
+    "/runs/{runId}/checkpoints/{checkpointId}": {
+      "schema": { "$ref": "#/entities/CheckpointDoc" },
+      "description": "Immutable-ish versioned agent checkpoints belonging to a parent SwarmRun."
+    },
+    "/ideas/{ideaId}": {
+      "schema": { "$ref": "#/entities/SavedIdea" },
+      "description": "User-owned saved open-source project concepts."
+    },
+    "/decisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/DecisionRecord" },
+      "description": "User-owned Gemini Decisions scoring and classification records."
+    },
+    "/chats/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User-owned conversation history for the context-aware Gemini assistant."
+    },
+    "/submissionConfigs/{userId}": {
+      "schema": { "$ref": "#/entities/SubmissionConfigDoc" },
+      "description": "User-owned README template and submission checklist settings."
+    }
+  }
+}

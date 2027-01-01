@@ -1,0 +1,6 @@
+{
+  "name": "Relay",
+  "description": "Open-source Stateful Swarm and Codex workbench for branching AI agent execution, inspecting state diffs, benchmarking long-context compaction, and exporting submission-ready docs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

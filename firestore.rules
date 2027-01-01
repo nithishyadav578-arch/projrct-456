@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidShortString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isParentRunOwner(runId) {
+      return exists(/databases/$(database)/documents/runs/$(runId)) &&
+        get(/databases/$(database)/documents/runs/$(runId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        isValidId(data.uid) &&
+        isValidShortString(data.displayName, 1, 120) &&
+        isValidOptionalString(data, 'email', 254) &&
+        isValidOptionalString(data, 'photoURL', 512) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSwarmRun(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'goal', 'repoHint', 'activeCheckpointId', 'checkpointCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'goal', 'repoHint', 'activeCheckpointId', 'checkpointCount', 'createdAt', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        isValidShortString(data.title, 1, 160) &&
+        isValidShortString(data.goal, 1, 2000) &&
+        isValidShortString(data.repoHint, 0, 160) &&
+        isValidId(data.activeCheckpointId) &&
+        data.checkpointCount is int &&
+        data.checkpointCount >= 1 &&
+        data.checkpointCount <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCheckpoint(data, runId) {
+      return data.keys().hasAll(['ownerId', 'runId', 'branch', 'role', 'title', 'directive', 'summary', 'output', 'stateSnapshot', 'patch', 'durationMs', 'contextStrategy', 'source', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'runId', 'parentId', 'branch', 'role', 'title', 'directive', 'summary', 'output', 'stateSnapshot', 'patch', 'durationMs', 'contextStrategy', 'source', 'createdAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.runId == runId &&
+        isValidId(data.runId) &&
+        (!('parentId' in data) || data.parentId == null || isValidId(data.parentId)) &&
+        isValidShortString(data.branch, 1, 64) &&
+        data.branch.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.role in ['Planner', 'Architect', 'Critic', 'Codex', 'Synthesizer'] &&
+        isValidShortString(data.title, 1, 200) &&
+        isValidShortString(data.directive, 0, 2000) &&
+        isValidShortString(data.summary, 0, 1000) &&
+        isValidShortString(data.output, 0, 20000) &&
+        data.stateSnapshot is map &&
+        data.patch is map &&
+        data.durationMs is int &&
+        data.durationMs >= 0 &&
+        data.durationMs <= 600000 &&
+        data.contextStrategy in ['snapshot', 'replay'] &&
+        data.source in ['seed', 'live'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIdea(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'pitch', 'irysAngle', 'swarmTopology', 'difficulty', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'pitch', 'irysAngle', 'swarmTopology', 'difficulty', 'createdAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        isValidShortString(data.title, 1, 160) &&
+        isValidShortString(data.pitch, 1, 2000) &&
+        isValidShortString(data.irysAngle, 0, 1000) &&
+        isValidShortString(data.swarmTopology, 0, 1000) &&
+        data.difficulty in ['Weekend', 'Focused', 'Ambitious'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDecision(data) {
+      return data.keys().hasAll(['ownerId', 'preset', 'inputPreview', 'verdict', 'confidence', 'results', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'preset', 'inputPreview', 'verdict', 'confidence', 'results', 'createdAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        isValidShortString(data.preset, 1, 64) &&
+        isValidShortString(data.inputPreview, 1, 2000) &&
+        isValidShortString(data.verdict, 1, 120) &&
+        data.confidence is number &&
+        data.confidence >= 0 &&
+        data.confidence <= 1 &&
+        data.results is map &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['ownerId', 'role', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'role', 'text', 'runId', 'createdAt']) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.role in ['user', 'assistant'] &&
+        isValidShortString(data.text, 1, 12000) &&
+        isValidOptionalString(data, 'runId', 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubmissionConfig(data, uid) {
+      return data.keys().hasAll(['ownerId', 'projectName', 'authorName', 'repoUrl', 'walkthroughUrl', 'liveUrl', 'tagline', 'irysNote', 'checklist', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'projectName', 'authorName', 'repoUrl', 'walkthroughUrl', 'liveUrl', 'tagline', 'irysNote', 'checklist', 'updatedAt']) &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        isValidShortString(data.projectName, 0, 120) &&
+        isValidShortString(data.authorName, 0, 120) &&
+        isValidShortString(data.repoUrl, 0, 512) &&
+        isValidShortString(data.walkthroughUrl, 0, 512) &&
+        isValidShortString(data.liveUrl, 0, 512) &&
+        isValidShortString(data.tagline, 0, 500) &&
+        isValidShortString(data.irysNote, 0, 2000) &&
+        data.checklist is map &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    match /runs/{runId} {
+      allow get: if isValidId(runId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(runId) &&
+        isValidSwarmRun(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(runId) && isOwner(existing().ownerId) &&
+        isValidSwarmRun(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'goal', 'repoHint', 'activeCheckpointId', 'checkpointCount', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(runId) && isOwner(existing().ownerId);
+
+      match /checkpoints/{checkpointId} {
+        allow get: if isValidId(runId) && isValidId(checkpointId) && isOwner(existing().ownerId) && isParentRunOwner(runId);
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid && isParentRunOwner(runId);
+        allow create: if isVerified() && isValidId(runId) && isValidId(checkpointId) &&
+          isValidCheckpoint(incoming(), runId) &&
+          incoming().createdAt == request.time &&
+          isParentRunOwner(runId);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(runId) && isValidId(checkpointId) && isOwner(existing().ownerId) && isParentRunOwner(runId);
+      }
+    }
+
+    match /ideas/{ideaId} {
+      allow get: if isValidId(ideaId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(ideaId) &&
+        isValidIdea(incoming()) &&
+        incoming().createdAt == request.time;
+      allow delete: if isVerified() && isValidId(ideaId) && isOwner(existing().ownerId);
+    }
+
+    match /decisions/{decisionId} {
+      allow get: if isValidId(decisionId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(decisionId) &&
+        isValidDecision(incoming()) &&
+        incoming().createdAt == request.time;
+      allow delete: if isVerified() && isValidId(decisionId) && isOwner(existing().ownerId);
+    }
+
+    match /chats/{messageId} {
+      allow get: if isValidId(messageId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(messageId) &&
+        isValidChatMessage(incoming()) &&
+        incoming().createdAt == request.time;
+      allow delete: if isVerified() && isValidId(messageId) && isOwner(existing().ownerId);
+    }
+
+    match /submissionConfigs/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidSubmissionConfig(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidSubmissionConfig(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['projectName', 'authorName', 'repoUrl', 'walkthroughUrl', 'liveUrl', 'tagline', 'irysNote', 'checklist', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+  }
+}
